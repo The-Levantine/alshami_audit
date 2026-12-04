@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security Header & TLS Posture Auditor</title>
+    <style>
+      :root {
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --text: #17202a;
+        --muted: #5b6570;
+        --border: #d9e1ea;
+        --ok: #1f8f4e;
+        --warn: #b7791f;
+        --bad: #c0392b;
+        --accent: #1f5eff;
+        --code: #f2f4f7;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: linear-gradient(180deg, #eef3f8 0%, var(--bg) 100%);
+        color: var(--text);
+        line-height: 1.4;
+      }
+      .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 40px; }
+      h1 { margin: 0 0 8px; font-size: 28px; }
+      .sub { color: var(--muted); margin: 0 0 20px; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+      }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+      label { display: block; font-weight: 600; margin-bottom: 6px; }
+      input[type="text"] {
+        width: min(720px, 100%);
+        padding: 10px 12px;
+        border: 1px solid #bfcad6;
+        border-radius: 8px;
+        font-size: 15px;
+      }
+      button {
+        padding: 10px 14px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: #fff;
+        border-radius: 8px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.7; cursor: wait; }
+      button.secondary {
+        background: #fff;
+        color: #1f3b63;
+        border-color: #9fb2c8;
+      }
+      .status { margin-top: 10px; color: var(--muted); min-height: 20px; }
+      .status.error { color: var(--bad); }
+      .hidden { display: none; }
+      .summary { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+      .badge {
+        width: 72px; height: 72px; border-radius: 14px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 34px; font-weight: 800; color: #fff; background: #6b7280;
+      }
+      .badge.A { background: #1f8f4e; }
+      .badge.B { background: #4a9b4f; }
+      .badge.C { background: #c28a1a; }
+      .badge.D { background: #d96a1f; }
+      .badge.F { background: #c0392b; }
+      .meta { color: var(--muted); }
+      .meta strong { color: var(--text); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #edf0f3; vertical-align: top; }
+      th { color: #34414f; font-size: 13px; }
+      .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+      .pill.pass { background: #e8f6ee; color: #1f7a43; }
+      .pill.fail { background: #fdeceb; color: #b7372b; }
+      .pill.info { background: #eef2f7; color: #4f5f73; }
+      .muted { color: var(--muted); }
+      pre {
+        margin: 8px 0 0;
+        padding: 10px;
+        background: var(--code);
+        border: 1px solid #e3e7ec;
+        border-radius: 6px;
+        overflow: auto;
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .finding { padding: 10px 0; border-bottom: 1px solid #edf0f3; }
+      .finding:last-child { border-bottom: none; }
+      .finding-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+      .finding-name { font-weight: 600; }
+      .snippet-wrap { margin-top: 8px; }
+      .snippet-actions { margin-top: 6px; }
+      .small { font-size: 12px; color: var(--muted); }
+      ul.clean { margin: 8px 0 0; padding-left: 18px; }
+      .warn-list li { margin-bottom: 4px; }
+      .tls-kv { margin: 0; }
+      .tls-kv dt { font-weight: 600; margin-top: 8px; }
+      .tls-kv dd { margin: 2px 0 0; color: #2a3440; word-break: break-word; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Security Header & TLS Posture Auditor</h1>
+      <p class="sub">Scan a public URL for common security header, cookie, and TLS posture issues. Targets are validated to block local/internal addresses.</p>
+
+      <div class="card">
+        <form id="scan-form">
+          <label for="url">Target URL</label>
+          <div class="row">
+            <input id="url" name="url" type="text" placeholder="https://example.com" autocomplete="off" required />
+            <button id="scan-btn" type="submit">Scan</button>
+          </div>
+        </form>
+        <div id="status" class="status" aria-live="polite"></div>
+      </div>
+
+      <div id="results" class="hidden">
+        <div class="card">
+          <div class="summary">
+            <div id="grade-badge" class="badge">-</div>
+            <div>
+              <div class="meta"><strong>Score:</strong> <span id="score">-</span>/100</div>
+              <div class="meta"><strong>Target:</strong> <span id="target-url">-</span></div>
+              <div class="meta"><strong>Normalized URL:</strong> <span id="normalized-url">-</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="warnings-card">
+          <h2 style="margin:0 0 8px;font-size:18px;">Warnings</h2>
+          <div id="warnings-empty" class="muted">No warnings.</div>
+          <ul id="warnings-list" class="clean warn-list"></ul>
+        </div>
+
+        <div class="grid">
+          <div class="card">
+            <h2 style="margin:0 0 8px;font-size:18px;">Header Findings</h2>
+            <div id="headers"></div>
+          </div>
+
+          <div class="card">
+            <h2 style="margin:0 0 8px;font-size:18px;">TLS</h2>
+            <div id="tls"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 8px;font-size:18px;">Cookies</h2>
+          <div id="cookies"></div>
+        </div>
+      </div>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
