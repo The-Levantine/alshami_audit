@@ -3,10 +3,22 @@ const urlInput = document.getElementById('url');
 const scanBtn = document.getElementById('scan-btn');
 const statusEl = document.getElementById('status');
 const resultsEl = document.getElementById('results');
+const liveStatus = document.getElementById('live-status');
 
 function setStatus(message, isError = false) {
   statusEl.textContent = message;
   statusEl.classList.toggle('error', Boolean(isError));
+}
+
+function setLiveStatus(label, state = 'ok') {
+  if (!liveStatus) return;
+  liveStatus.className = `chip ${state}`.trim();
+  const text = liveStatus.querySelector('.chip-text');
+  if (text) {
+    text.textContent = label;
+  } else {
+    liveStatus.textContent = label;
+  }
 }
 
 function escapeHtml(value) {
@@ -183,15 +195,30 @@ document.addEventListener('click', async (event) => {
   }
 });
 
+document.querySelectorAll('[data-preset]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (scanBtn.disabled) return;
+    urlInput.value = btn.getAttribute('data-preset') || '';
+    urlInput.focus();
+    if (typeof form.requestSubmit === 'function') {
+      form.requestSubmit(scanBtn);
+    } else {
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+  });
+});
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const url = urlInput.value.trim();
   if (!url) {
     setStatus('Enter a target URL.', true);
+    setLiveStatus('Error', 'err');
     return;
   }
 
   scanBtn.disabled = true;
+  setLiveStatus('Scanning', 'busy');
   setStatus('Scanning target...');
   try {
     const response = await fetch('/api/scan', {
@@ -208,10 +235,14 @@ form.addEventListener('submit', async (event) => {
 
     renderReport(data);
     setStatus('Scan complete.');
+    setLiveStatus('Online', 'ok');
   } catch (err) {
     resultsEl.classList.add('hidden');
     setStatus(err && err.message ? err.message : 'Scan failed.', true);
+    setLiveStatus('Error', 'err');
   } finally {
     scanBtn.disabled = false;
   }
 });
+
+setLiveStatus('Online', 'ok');
